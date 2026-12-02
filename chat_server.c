@@ -8,11 +8,13 @@
 #include <signal.h>
 #include <sys/socket.h>
 #include <stdint.h>
+#include <sys/time.h>
 
 #define BUFFER_SIZE 1024
 #define MAX_CLIENTS 64
 #define MAX_NAME 32
 
+// struct for client data
 typedef struct  {
     char name[MAX_NAME];
     int sock;
@@ -31,39 +33,18 @@ int send_line(int fd, const char *text)
     return write(fd, out, len) < 0 ? -1 : 0;
 }
 
-void broadcast(char *cmd_code, char *out_msg, int exclude_slot)
+void broadcast(const char *out_msg)
 {
-    //if the command is join 
-    if(strcmp("JOIN", cmd_code) == 0) 
+    pthread_mutex_lock(&client_lock);
+    for (int i = 0; i < MAX_CLIENTS; i++)
     {
-        //lock for shared data
-        pthread_mutex_lock(&client_lock);
-        for(int i = 0; i < MAX_CLIENTS; i++)
+        //send to every client that is active and has joined
+        if (client_list[i].active && client_list[i].name[0] != '\0')
         {
-            //send to all clients that are active and have joined
-            if(client_list[i].active && client_list[i].name[0] != '\0')
-            {
-                send_line(client_list[i].sock, out_msg);
-            }
+            send_line(client_list[i].sock, out_msg);
         }
-         pthread_mutex_unlock(&client_lock);
     }
-    else if (strcmp(cmd_code, "MSG") == 0 || strcmp(cmd_code, "LEAVE") == 0)
-    {
-        //lock for global data
-        pthread_mutex_lock(&client_lock);
-        for (int i = 0; i < MAX_CLIENTS; i++)
-        {
-            //send the msessage only if the client is active, has joined, and is not the sending client
-            if (client_list[i].active && client_list[i].name[0] != '\0' && i != exclude_slot)
-            {
-                send_line(client_list[i].sock, out_msg);
-            }
-        }
-        pthread_mutex_unlock(&client_lock);
-    }
-    
-
+    pthread_mutex_unlock(&client_lock);
 }
 
 void handle_who(int fd)
@@ -147,6 +128,12 @@ void *chat(void* arg)
 {
     int sock_slot = (int)(intptr_t) arg;
     int client_fd = client_list[sock_slot].sock;
+    //struct and sock stuff for heartbeat
+    struct timeval tv;
+    tv.tv_sec = 60;
+    tv.tv_usec = 0;
+    setsockopt(client_fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    
     char buf[BUFFER_SIZE];
     int buf_len = 0;
     char line[BUFFER_SIZE];
@@ -168,7 +155,7 @@ void *chat(void* arg)
 
                     char out[BUFFER_SIZE];
                     snprintf(out, sizeof(out), "JOIN %s", arg); 
-                    broadcast(cmd, out, -1); //Tell all other clients someone has joined
+                    broadcast(out); //Tell all other clients someone has joined
                 }
                 else {
                     send_line(client_fd, "BADNAME");
@@ -209,7 +196,7 @@ void *chat(void* arg)
                     else
                     {
                         send_line(client_fd, "OK");
-                        broadcast(cmd, out, sock_slot);
+                        broadcast(out);
                     }
                 }
 
@@ -218,6 +205,10 @@ void *chat(void* arg)
             {
                 send_line(client_fd, "OK");
                 break;
+            }
+            else if (strcmp(cmd, "HEARTBEAT") == 0)
+            {
+                send_line(client_fd, "OK");
             }
             else
             {
@@ -239,7 +230,7 @@ void *chat(void* arg)
         {
             char out[BUFFER_SIZE];
             snprintf(out, sizeof(out), "LEAVE %s", myname);
-            broadcast("LEAVE", out, sock_slot);   // takes the lock itself
+            broadcast(out);   // takes the lock itself
         }
 
         //lock the thread so issues with the global array do not happen when
