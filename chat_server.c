@@ -47,6 +47,23 @@ void broadcast(const char *out_msg)
     pthread_mutex_unlock(&client_lock);
 }
 
+int whisper(const char *out_msg, char *user)
+{
+    pthread_mutex_lock(&client_lock);
+    for (int i = 0; i < MAX_CLIENTS; i++)
+    {
+        //find the right client and send the message
+        if (client_list[i].active && strncmp(client_list[i].name, user, MAX_NAME) == 0)
+        {
+            send_line(client_list[i].sock, out_msg);
+            pthread_mutex_unlock(&client_lock);
+            return 0;
+        }
+    }
+    pthread_mutex_unlock(&client_lock);
+    return -1;
+}
+
 void handle_who(int fd)
 {
     char reply[BUFFER_SIZE];
@@ -200,7 +217,55 @@ void *chat(void* arg)
                     }
                 }
 
-            } 
+            }
+            else if (strcmp(cmd, "WHISPER") == 0)
+            {
+                //get the name of the client that is sending a message
+                char myname[MAX_NAME];
+                pthread_mutex_lock(&client_lock);
+                snprintf(myname, sizeof(myname), "%s", client_list[sock_slot].name);
+                pthread_mutex_unlock(&client_lock);
+
+                //if the sending client has not joined
+                if (myname[0] == '\0')
+                {
+                    send_line(client_fd, "ERROR must JOIN first");
+                }
+                //if the args are not present
+                else if (arg[0] == '\0' || strchr(arg, ' ') == NULL)
+                {
+                    send_line(client_fd, "ERROR lacking arguments");
+                }
+                else
+                {
+                    char *space = strchr(arg, ' ');
+                    *space = '\0';
+                    char *target = arg;
+                    char *msg = space + 1;
+                    if (target[0] == '\0' || msg[0] == '\0')
+                    {
+                        send_line(client_fd, "ERROR lacking arguments");
+                    }
+                    else
+                    {
+                        char out[BUFFER_SIZE];
+                        //create the string to send out
+                        int n = snprintf(out, sizeof(out), "PRIVATE %s %s", myname, msg);
+                        if (n >= (int)sizeof(out))
+                        {
+                            send_line(client_fd, "ERROR message too long");
+                        }
+                        else
+                        {
+                            char user[MAX_NAME];
+                            snprintf(user, sizeof(user), "%s", target);
+                            int result = whisper(out, user);
+                            send_line(client_fd, result == 0 ? "OK" : "BADNAME");
+                        }
+                    }
+                }
+
+            }
             else if(strcmp(cmd, "LEAVE") == 0)
             {
                 send_line(client_fd, "OK");
