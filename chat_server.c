@@ -130,7 +130,7 @@ void *chat(void* arg)
     int client_fd = client_list[sock_slot].sock;
     //struct and sock stuff for heartbeat
     struct timeval tv;
-    tv.tv_sec = 60;
+    tv.tv_sec = 5;
     tv.tv_usec = 0;
     setsockopt(client_fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     
