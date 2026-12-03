@@ -4,16 +4,33 @@
 #include <unistd.h>
 #include <arpa/inet.h>
 #include "port_utils.h"
+#include <pthread.h>
 
 // stu.cs.jmu.edu IP address
 #define SERVER_IP "134.126.141.221"
 #define BUFFER_SIZE 1024
 
+void *write_worker(void *arg)
+{
+    char buffer[BUFFER_SIZE];
+    char out[BUFFER_SIZE + 3];
+    int server_fd = *(int*) arg;
+
+    size_t n;
+    while ((n = read(STDIN_FILENO, buffer, BUFFER_SIZE)) > 0)
+    {
+        buffer[strcspn(buffer, "\r\n")] = '\0';
+        int len = snprintf(out, sizeof(out), "%s\r\n", buffer);
+        if(write(server_fd, out, len) < 0)
+            break;
+    }
+    shutdown(server_fd, SHUT_WR);
+    return NULL;
+}
 int main(int argc, char *argv[]) {
     int client_fd;
     struct sockaddr_in server_addr;
     char buffer[BUFFER_SIZE];
-    const char *message = "You ain't nothin' but a hound dog!\n";
     int port;
 
     // Check command line arguments
@@ -55,21 +72,20 @@ int main(int argc, char *argv[]) {
     }
     printf("[+] Connected successfully.\n");
 
-    // Write message to the socket
-    printf("[<-] Sending: %s", message);
-    if (write(client_fd, message, strlen(message)) < 0) {
-        perror("[-] Write failed");
-        close(client_fd);
-        exit(1);
-    }
+    pthread_t thrid;
+    pthread_create(&thrid, NULL, write_worker, &client_fd);
 
     // Read the response from the socket
     memset(buffer, 0, BUFFER_SIZE);
-    int n = read(client_fd, buffer, BUFFER_SIZE - 1);
-    if (n > 0) {
-        printf("[->] Received from server: %s", buffer);
+    int n;
+    while ((n = read(client_fd, buffer, BUFFER_SIZE - 1)) > 0)
+    {
+        buffer[n] = '\0';
+        printf("%s", buffer);
+        fflush(stdout);
     }
 
+    printf("server disconnected.\n");
     close(client_fd);
     return 0;
 }
