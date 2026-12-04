@@ -9,6 +9,7 @@
 // stu.cs.jmu.edu IP address
 #define SERVER_IP "134.126.141.221"
 #define BUFFER_SIZE 1024
+void print_menu(void);
 
 void *write_worker(void *arg)
 {
@@ -71,6 +72,7 @@ int main(int argc, char *argv[]) {
         exit(1);
     }
     printf("[+] Connected successfully.\n");
+    print_menu();
 
     pthread_t thrid;
     pthread_create(&thrid, NULL, write_worker, &client_fd);
@@ -88,4 +90,19 @@ int main(int argc, char *argv[]) {
     printf("server disconnected.\n");
     close(client_fd);
     return 0;
+}
+
+void print_menu(void)
+{
+    printf("\n===== Chat Menu =====\n");
+    printf("Type the number, then any arguments the command needs.\n");
+    printf("  1  JOIN <name>                  join the group\n");
+    printf("  2  WHO                          list everyone in the group\n");
+    printf("  3  MSG <text>                   send a message to the group\n");
+    printf("  4  WHISPER <name> <text>        send a private message to one user\n");
+    printf("  5  HEARTBEAT                    tell the server you're still here\n");
+    printf("  6  LEAVE                        leave the group and disconnect\n");
+    printf("Example: \"3 hello everyone\" sends MSG hello everyone\n");
+    printf("=====================\n\n");
+    fflush(stdout);
 }

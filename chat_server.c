@@ -165,7 +165,7 @@ void *chat(void* arg)
                 arg = space + 1; // arg becomes the username
             }
 
-            if(strcmp("JOIN", cmd) == 0) 
+            if(strcmp("JOIN", cmd) == 0 || strcmp(cmd, "1") == 0) 
             {
                 if (handle_join(sock_slot, arg) == 0) { //if the client joined
                     send_line(client_fd, "OK"); //Tell it join was OK
@@ -179,11 +179,11 @@ void *chat(void* arg)
                 }
             }
             //if client asked WHO
-            else if(strcmp("WHO", cmd) == 0)
+            else if(strcmp("WHO", cmd) == 0 || strcmp(cmd, "2") == 0)
             {
                 handle_who(client_fd);
             }
-            else if (strcmp(cmd, "MSG") == 0)
+            else if (strcmp(cmd, "MSG") == 0 || strcmp(cmd, "3") == 0)
             {
                 //get the name of the client that is sending a message
                 char myname[MAX_NAME];
@@ -218,7 +218,7 @@ void *chat(void* arg)
                 }
 
             }
-            else if (strcmp(cmd, "WHISPER") == 0)
+            else if (strcmp(cmd, "WHISPER") == 0 || strcmp(cmd, "4") == 0)
             {
                 //get the name of the client that is sending a message
                 char myname[MAX_NAME];
@@ -266,12 +266,12 @@ void *chat(void* arg)
                 }
 
             }
-            else if(strcmp(cmd, "LEAVE") == 0)
+            else if(strcmp(cmd, "LEAVE") == 0 || strcmp(cmd, "6") == 0)
             {
                 send_line(client_fd, "OK");
                 break;
             }
-            else if (strcmp(cmd, "HEARTBEAT") == 0)
+            else if (strcmp(cmd, "HEARTBEAT") == 0 || strcmp(cmd, "5") == 0)
             {
                 send_line(client_fd, "OK");
             }
